@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Таро расклад</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#120e1c;
+    --bg-panel:#1d1730;
+    --bg-card-back:#231b3a;
+    --accent-gold:#c9a15c;
+    --accent-gold-dim:#8a7440;
+    --accent-plum:#6b3f7a;
+    --text-parchment:#ece3d0;
+    --text-muted:#a89bc0;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    background:var(--bg-void);
+    color:var(--text-parchment);
+    font-family:'EB Garamond', serif;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  body{
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(107,63,122,0.35) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 15%, rgba(201,161,92,0.12) 0%, transparent 50%);
+    padding:28px 18px 48px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+
+  /* header */
+  .moon-arc{
+    display:flex;
+    gap:10px;
+    margin-bottom:10px;
+    opacity:0.85;
+  }
+  .moon-arc span{
+    width:5px; height:5px;
+    border-radius:50%;
+    background:var(--accent-gold-dim);
+  }
+  .moon-arc span:nth-child(4){background:var(--accent-gold); box-shadow:0 0 6px var(--accent-gold);}
+
+  h1{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    font-size:32px;
+    letter-spacing:2px;
+    text-align:center;
+  }
+  .subtitle{
+    font-style:italic;
+    color:var(--text-muted);
+    font-size:15px;
+    margin-top:4px;
+    margin-bottom:26px;
+    text-align:center;
+  }
+
+  /* spread selector */
+  .spread-selector{
+    display:flex;
+    gap:10px;
+    background:var(--bg-panel);
+    padding:5px;
+    border-radius:999px;
+    margin-bottom:30px;
+    border:1px solid rgba(201,161,92,0.15);
+  }
+  .spread-btn{
+    background:transparent;
+    border:none;
+    color:var(--text-muted);
+    font-family:'EB Garamond', serif;
+    font-size:15px;
+    padding:9px 20px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:all 0.25s ease;
+  }
+  .spread-btn.active{
+    background:linear-gradient(135deg, var(--accent-plum), #4a2e5c);
+    color:var(--text-parchment);
+    box-shadow:0 2px 10px rgba(107,63,122,0.5);
+  }
+
+  /* deck */
+  #deckStage{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:100%;
+    max-width:420px;
+  }
+  .deck-wrap{
+    position:relative;
+    width:110px;
+    height:170px;
+    margin-bottom:30px;
+    cursor:pointer;
+  }
+  .deck-card{
+    position:absolute;
+    width:100%;
+    height:100%;
+    border-radius:10px;
+    background:linear-gradient(160deg, var(--bg-card-back), #171025);
+    border:1px solid rgba(201,161,92,0.35);
+    box-shadow:0 6px 18px rgba(0,0,0,0.5);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .deck-card::before{
+    content:'';
+    width:60%;
+    height:60%;
+    border:1px solid rgba(201,161,92,0.4);
+    border-radius:50%;
+  }
+  .deck-card:nth-child(1){transform:rotate(-6deg) translate(-6px,2px);}
+  .deck-card:nth-child(2){transform:rotate(3deg) translate(4px,-2px);}
+  .deck-card:nth-child(3){transform:rotate(0deg);}
+  .deck-wrap.shuffling .deck-card{animation:shuffle 0.6s ease;}
+  @keyframes shuffle{
+    0%{transform:translateY(0);}
+    30%{transform:translateY(-10px) rotate(4deg);}
+    60%{transform:translateY(4px) rotate(-4deg);}
+    100%{transform:translateY(0);}
+  }
+
+  .deal-btn{
+    background:linear-gradient(135deg, var(--accent-gold), #a9834a);
+    color:#1a1326;
+    border:none;
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    font-size:17px;
+    letter-spacing:1px;
+    padding:13px 38px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 4px 16px rgba(201,161,92,0.3);
+    transition:transform 0.15s ease;
+  }
+  .deal-btn:active{transform:scale(0.96);}
+  .deal-btn:disabled{opacity:0.4; cursor:default;}
+
+  .hint{
+    color:var(--text-muted);
+    font-size:14px;
+    font-style:italic;
+    margin-top:14px;
+    text-align:center;
+    min-height:20px;
+  }
+
+  /* results */
+  #results{
+    width:100%;
+    max-width:460px;
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+    margin-top:10px;
+  }
+  .position-block{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    opacity:0;
+    transform:translateY(14px);
+    animation:riseIn 0.5s ease forwards;
+  }
+  @keyframes riseIn{ to{opacity:1; transform:translateY(0);} }
+
+  .position-label{
+    text-transform:uppercase;
+    letter-spacing:3px;
+    font-size:11px;
+    color:var(--accent-gold);
+    margin-bottom:10px;
+    font-family:'EB Garamond', serif;
+  }
+
+  .card-flip-scene{
+    width:150px;
+    height:230px;
+    perspective:1000px;
+    margin-bottom:14px;
+  }
+  .card-flip-inner{
+    position:relative;
+    width:100%; height:100%;
+    transition:transform 0.7s cubic-bezier(.4,.2,.2,1);
+    transform-style:preserve-3d;
+  }
+  .card-flip-inner.flipped{transform:rotateY(180deg);}
+  .card-face{
+    position:absolute;
+    width:100%; height:100%;
+    backface-visibility:hidden;
+    border-radius:12px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    border:1px solid rgba(201,161,92,0.35);
+  }
+  .card-back{
+    background:linear-gradient(160deg, var(--bg-card-back), #171025);
+  }
+  .card-back::before{
+    content:'';
+    width:55%; height:55%;
+    border:1px solid rgba(201,161,92,0.4);
+    border-radius:50%;
+  }
+  .card-front{
+    background:linear-gradient(170deg, #2a2140, #1a1428);
+    transform:rotateY(180deg);
+    padding:14px 10px;
+    text-align:center;
+  }
+  .card-front .numeral{
+    font-family:'Cormorant Garamond', serif;
+    font-size:26px;
+    color:var(--accent-gold);
+    margin-bottom:8px;
+  }
+  .card-front .glyph{
+    font-size:34px;
+    margin-bottom:10px;
+    color:var(--text-parchment);
+  }
+  .card-front .cardname{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    font-size:17px;
+    letter-spacing:0.5px;
+  }
+
+  .meaning-text{
+    max-width:340px;
+    text-align:center;
+    font-size:16px;
+    line-height:1.55;
+    color:var(--text-parchment);
+    opacity:0;
+    animation:fadeText 0.6s ease forwards;
+    animation-delay:0.5s;
+  }
+  @keyframes fadeText{ to{opacity:1;} }
+
+  .reset-btn{
+    background:transparent;
+    border:1px solid var(--accent-gold-dim);
+    color:var(--accent-gold);
+    font-family:'EB Garamond', serif;
+    font-size:14px;
+    padding:10px 26px;
+    border-radius:999px;
+    margin-top:36px;
+    cursor:pointer;
+    align-self:center;
+  }
+</style>
+</head>
+<body>
+
+  <div class="moon-arc">
+    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <h1>Таро</h1>
+  <p class="subtitle">спроси карты — карты ответят</p>
+
+  <div class="spread-selector">
+    <button class="spread-btn active" data-count="1">1 карта</button>
+    <button class="spread-btn" data-count="3">3 карты</button>
+  </div>
+
+  <div id="deckStage">
+    <div class="deck-wrap" id="deckWrap">
+      <div class="deck-card"></div>
+      <div class="deck-card"></div>
+      <div class="deck-card"></div>
+    </div>
+    <button class="deal-btn" id="dealBtn">Разложить</button>
+    <p class="hint" id="hint">Сосредоточьтесь на вопросе и коснитесь колоды</p>
+  </div>
+
+  <div id="results"></div>
+  <button class="reset-btn" id="resetBtn" style="display:none;">Разложить снова</button>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const MAJOR_ARCANA = [
+  {n:"0", name:"Шут", glyph:"✦", meaning:"Начало пути без страха перед неизвестностью. Карта говорит: доверьтесь моменту, даже если план ещё не ясен до конца."},
+  {n:"I", name:"Маг", glyph:"☿", meaning:"У вас уже есть все инструменты для решения задачи. Пора действовать, а не собирать ресурсы дальше."},
+  {n:"II", name:"Верховная Жрица", glyph:"☽", meaning:"Ответ ближе к интуиции, чем к логике. Не торопитесь — часть информации ещё скрыта."},
+  {n:"III", name:"Императрица", glyph:"♀", meaning:"Время роста, заботы и созидания. То, что вы вкладываете сейчас, скоро принесёт плоды."},
+  {n:"IV", name:"Император", glyph:"♂", meaning:"Нужна структура и чёткие границы. Возьмите ситуацию под контроль спокойно и уверенно."},
+  {n:"V", name:"Иерофант", glyph:"⚖", meaning:"Стоит опереться на опыт, традицию или совет наставника, прежде чем изобретать своё."},
+  {n:"VI", name:"Влюблённые", glyph:"♡", meaning:"Перед вами выбор, где важно слушать не только разум, но и собственные ценности."},
+  {n:"VII", name:"Колесница", glyph:"➤", meaning:"Движение вперёд возможно, если направить волю в одну сторону. Разрозненные усилия — тормоз."},
+  {n:"VIII", name:"Сила", glyph:"∞", meaning:"Настоящая сила — в мягкости и терпении, а не в давлении. Укротите ситуацию спокойствием."},
+  {n:"IX", name:"Отшельник", glyph:"☆", meaning:"Пора ненадолго отойти от шума и посмотреть на вопрос в одиночестве, честно с собой."},
+  {n:"X", name:"Колесо Фортуны", glyph:"◎", meaning:"Цикл меняется сам по себе. Примите, что не всё в ваших руках — и используйте момент."},
+  {n:"XI", name:"Справедливость", glyph:"⚖", meaning:"Ищите баланс и честность в решении. Последствия будут пропорциональны сделанному выбору."},
+  {n:"XII", name:"Повешенный", glyph:"↻", meaning:"Иногда лучший шаг — пауза и смена угла зрения, а не немедленное действие."},
+  {n:"XIII", name:"Смерть", glyph:"✧", meaning:"Один этап завершается, чтобы освободить место новому. Сопротивление только продлевает боль."},
+  {n:"XIV", name:"Умеренность", glyph:"◇", meaning:"Гармония приходит через постепенное смешение крайностей, а не резкие перемены."},
+  {n:"XV", name:"Дьявол", glyph:"⛓", meaning:"Стоит честно посмотреть, что вас держит — привычка, страх или зависимость — и это можно отпустить."},
+  {n:"XVI", name:"Башня", glyph:"⚡", meaning:"Резкая перемена разрушает то, что уже держалось на шаткой основе. После — станет яснее."},
+  {n:"XVII", name:"Звезда", glyph:"★", meaning:"После трудного периода приходит надежда. Доверьтесь тому, что худшее позади."},
+  {n:"XVIII", name:"Луна", glyph:"☾", meaning:"Не всё видно ясно — есть тревоги и иллюзии. Дайте себе время, прежде чем делать выводы."},
+  {n:"XIX", name:"Солнце", glyph:"☀", meaning:"Ясность, успех и лёгкость. Хорошее время открыто действовать и радоваться результату."},
+  {n:"XX", name:"Суд", glyph:"♃", meaning:"Момент подведения итогов и внутреннего пробуждения. Пора признать правду и сделать выбор."},
+  {n:"XXI", name:"Мир", glyph:"◯", meaning:"Завершение большого цикла. Задача выполнена — можно с чистого листа переходить к следующей."}
+];
+
+let spreadCount = 1;
+const positionLabels3 = ["Прошлое", "Настоящее", "Будущее"];
+
+const spreadBtns = document.querySelectorAll('.spread-btn');
+const deckWrap = document.getElementById('deckWrap');
+const dealBtn = document.getElementById('dealBtn');
+const hint = document.getElementById('hint');
+const results = document.getElementById('results');
+const resetBtn = document.getElementById('resetBtn');
+const deckStage = document.getElementById('deckStage');
+
+spreadBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    spreadBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    spreadCount = parseInt(btn.dataset.count);
+  });
+});
+
+function drawCards(count){
+  const pool = [...MAJOR_ARCANA];
+  const drawn = [];
+  for(let i=0;i<count;i++){
+    const idx = Math.floor(Math.random()*pool.length);
+    drawn.push(pool.splice(idx,1)[0]);
+  }
+  return drawn;
+}
+
+dealBtn.addEventListener('click', ()=>{
+  dealBtn.disabled = true;
+  deckWrap.classList.add('shuffling');
+  hint.textContent = "Карты слушают ваш вопрос...";
+
+  setTimeout(()=>{
+    deckWrap.classList.remove('shuffling');
+    deckStage.style.display = 'none';
+    results.innerHTML = '';
+
+    const cards = drawCards(spreadCount);
+
+    cards.forEach((card, i)=>{
+      const block = document.createElement('div');
+      block.className = 'position-block';
+      block.style.animationDelay = (i*0.15)+'s';
+
+      let labelHtml = '';
+      if(spreadCount === 3){
+        labelHtml = `<div class="position-label">${positionLabels3[i]}</div>`;
+      }
+
+      block.innerHTML = `
+        ${labelHtml}
+        <div class="card-flip-scene">
+          <div class="card-flip-inner" id="flip-${i}">
+            <div class="card-face card-back"></div>
+            <div class="card-face card-front">
+              <div class="numeral">${card.n}</div>
+              <div class="glyph">${card.glyph}</div>
+              <div class="cardname">${card.name}</div>
+            </div>
+          </div>
+        </div>
+        <p class="meaning-text" id="meaning-${i}" style="display:none;"></p>
+      `;
+      results.appendChild(block);
+
+      setTimeout(()=>{
+        const flipEl = document.getElementById(`flip-${i}`);
+        flipEl.classList.add('flipped');
+        const meaningEl = document.getElementById(`meaning-${i}`);
+        meaningEl.textContent = card.meaning;
+        meaningEl.style.display = 'block';
+      }, 300 + i*450);
+    });
+
+    resetBtn.style.display = 'block';
+  }, 650);
+});
+
+resetBtn.addEventListener('click', ()=>{
+  results.innerHTML = '';
+  resetBtn.style.display = 'none';
+  deckStage.style.display = 'flex';
+  dealBtn.disabled = false;
+  hint.textContent = "Сосредоточьтесь на вопросе и коснитесь колоды";
+});
+</script>
+</body>
+</html>
